@@ -161,15 +161,55 @@ def demos_iter(cfg: Config):
             yield os.path.join(cfg.demos, name)
 
 
+def has_demos(d):
+    """В каталоге есть демки MVD2."""
+    return _has_demos(d)
+
+
+def _has_demos(d):
+    try:
+        return os.path.isdir(d) and any(f.endswith((".mvd2", ".mvd2.gz")) for f in os.listdir(d))
+    except OSError:
+        return False
+
+
+def _logs_in(d):
+    try:
+        return [os.path.join(d, f) for f in sorted(os.listdir(d))
+                if f.endswith(".log") and not f.startswith("q2a-") and os.path.isfile(os.path.join(d, f))]
+    except OSError:
+        return []
+
+
 def discover_server(start=None):
-    """Попытаться найти каталог OpenTDM-сервера: демки и console-логи."""
+    """Найти каталог демок и console-логи.
+
+    С `start` никакого обхода файловой системы не происходит: проверяются только
+    конкретные места, где OpenTDM-сервер держит демки и логи. Это детерминированно
+    и не может притащить чужие каталоги (важно и для тестов, и для серверов с
+    несколькими инстансами в /home)."""
     out = {"demos": "", "logs": [], "mod": ""}
     if start:
-        # ищем только вокруг указанного пути (плюс соседний каталог logs/)
-        roots = [start, os.path.dirname(start.rstrip("/"))]
-    else:
-        roots = [os.path.join(r, d) for r in SEARCH_ROOTS if os.path.isdir(r)
-                 for d in ("", "q2server", "srv")]
+        s = os.path.abspath(start.rstrip("/"))
+        for c in (s, os.path.join(s, "demos"), os.path.join(s, "mvds"),
+                  os.path.join(s, "opentdm", "demos"), os.path.join(s, "baseq2", "demos"),
+                  os.path.join(os.path.dirname(s), "demos")):
+            if _has_demos(c):
+                out["demos"] = c
+                break
+        base = os.path.dirname(out["demos"]) if out["demos"] else s
+        for lg in (os.path.join(base, "logs"), os.path.join(os.path.dirname(base), "logs"),
+                   os.path.join(base, "opentdm", "logs")):
+            found = _logs_in(lg)
+            if found:
+                out["logs"] = found
+                break
+        if out["demos"]:
+            out["mod"] = base
+        return out
+
+    roots = [os.path.join(r, d) for r in SEARCH_ROOTS if os.path.isdir(r)
+             for d in ("", "srv", "q2server")]
     seen = set()
     for root in roots:
         if not root or not os.path.isdir(root) or os.path.abspath(root) in seen:
@@ -180,16 +220,15 @@ def discover_server(start=None):
         except OSError:
             continue
         for dirpath, dirs, files in walk:
-            if not out["demos"] and any(f.endswith(".mvd2.gz") or f.endswith(".mvd2") for f in files) \
-                    and os.path.basename(dirpath) in ("demos", "mvds"):
+            if not out["demos"] and os.path.basename(dirpath) in ("demos", "mvds") \
+                    and any(f.endswith((".mvd2", ".mvd2.gz")) for f in files):
                 out["demos"] = dirpath
                 out["mod"] = os.path.dirname(dirpath)
-            if out["mod"] and os.path.basename(dirpath) == "logs" and any(
-                    f.endswith(".log") for f in files):
-                out["logs"] = [os.path.join(dirpath, f) for f in sorted(files)
-                               if f.endswith(".log") and not f.startswith("q2a-")]
-        if out["demos"] and out["logs"]:
-            break
+                lg = os.path.join(os.path.dirname(dirpath), "logs")
+                out["logs"] = _logs_in(lg) or _logs_in(os.path.join(
+                    os.path.dirname(os.path.dirname(dirpath)), "logs"))
+                if out["demos"] and out["logs"]:
+                    return out
     return out
 
 

@@ -9,7 +9,8 @@ def run(*args, env=None, expect=0):
     if env: e.update(env)
     p = subprocess.run([sys.executable, "-m", "q2openstats", *args], capture_output=True,
                        text=True, env=e, cwd=ROOT)
-    assert p.returncode == expect, f"{args} rc={p.returncode}\n{p.stdout}\n{p.stderr}"
+    if expect is not None:
+        assert p.returncode == expect, f"{args} rc={p.returncode}\n{p.stdout}\n{p.stderr}"
     return p.stdout
 
 
@@ -51,8 +52,10 @@ class TestCli(unittest.TestCase):
         self.assertTrue(os.listdir(os.path.join(tmp, "var", "snapshots")))
 
     def test_missing_config_defaults(self):
-        out = run("-c", "/nonexistent/q2openstats.conf", "doctor", expect=0)
+        # без конфига doctor обязан запуститься и честно доложиться (rc=1, если источников нет)
+        out = run("-c", "/nonexistent/q2openstats.conf", "doctor", expect=None)
         self.assertIn("q2openstats диагностика", out)
+        self.assertIn("итог:", out)
 
 
 if __name__ == "__main__":

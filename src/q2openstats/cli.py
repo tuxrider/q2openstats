@@ -16,9 +16,13 @@ def _cfg(args):
 
 
 def cmd_init(args):
-    # явные аргументы всегда важнее автоопределения
-    guess = config.discover_server(args.demos) if not args.demos else \
-        config.discover_server(os.path.dirname(os.path.abspath(args.demos)))
+    # явные аргументы важнее автоопределения, но подсказку сначала нормализуем:
+    # если указали каталог мода, а не demos/ — находим demos/ внутри него
+    if args.demos and not config.has_demos(args.demos):
+        better = config.discover_server(args.demos).get("demos")
+        if better:
+            args.demos = better
+    guess = config.discover_server(args.demos) if args.demos else config.discover_server()
     cfg = config.Config(demos=args.demos or guess.get("demos", ""),
                         logs=([p.strip() for p in args.logs.split(",")] if args.logs
                               else guess.get("logs", [])),
