@@ -1,0 +1,11 @@
+[Unit]
+Description=q2openstats: fallback poll (path unit may miss silent changes)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=10min
+RandomizedDelaySec=60
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

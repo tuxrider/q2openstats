@@ -1,0 +1,16 @@
+[Unit]
+Description=q2openstats: ingest OpenTDM demos+logs into SQLite, rebuild JSON
+Documentation=https://github.com/tuxrider/q2openstats
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@USER@
+ExecStart=@PKG_DIR@/bin/run-cycle --conf @CONF@
+Environment=PYTHONPATH=@PKG_DIR@/src
+Nice=@NICE@
+IOSchedulingClass=idle
+CPUQuota=@CPU@
+MemoryMax=@MEM@
+TasksMax=32
+LimitCORE=0

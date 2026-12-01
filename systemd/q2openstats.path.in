@@ -1,0 +1,10 @@
+[Unit]
+Description=q2openstats: watch console log and demos dir
+
+[Path]
+PathModified=@LOG@
+PathChanged=@DEMOS@
+PathModified=@LOGDIR@
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# обёртка для systemd: цикл ingest+build с дебаунсом
+exec python3 -m q2openstats run "$@"

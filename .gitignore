@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# локальные данные и артефакты (не коммитим)
+var/
+www/
+*.db
+*.db-wal
+*.db-shm
+secret.key
+snapshots/
+# локальный конфиг (шаблон в nginx/ и examples/ не трогаем)
+/q2openstats.conf
+*.bak
+*.orig
+.DS_Store
+
+# генерируется тестами
+tests/js/fixtures/api/

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Точка входа без установки: ./q2openstats doctor
+here="$(dirname "$(readlink -f "$0")")"
+export PYTHONPATH="$here/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m q2openstats "$@"

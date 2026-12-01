@@ -1,0 +1,10 @@
+[Unit]
+Description=q2openstats: snapshot server logs
+
+[Service]
+Type=oneshot
+User=@USER@
+Group=@USER@
+ExecStart=@PKG_DIR@/bin/snapshot --conf @CONF@
+Environment=PYTHONPATH=@PKG_DIR@/src
+Nice=@NICE@

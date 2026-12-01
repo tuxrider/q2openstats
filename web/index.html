@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenTDM · match stats</title>
+<meta name="description" content="OpenTDM server match results and player stats: scores, per-weapon accuracy, frag feed, demos.">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🎯</text></svg>">
+</head>
+<body>
+<a class="skip" href="#main">skip to content</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#/" aria-label="home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-txt"><b>OpenTDM</b><i>results · PING</i></span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="sections">
+      <a href="#/" data-tab="">overview</a>
+      <a href="#/matches" data-tab="matches">matches</a>
+      <a href="#/players" data-tab="players">players</a>
+    </nav>
+
+    <div class="tools">
+      <div class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.3-4.3M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="nick, map, match key…" autocomplete="off"
+               spellcheck="false" aria-label="search">
+        <kbd>/</kbd>
+      </div>
+      <button id="lang" class="lang-btn" title="переключить язык / switch language" aria-label="switch language">EN</button>
+      <button id="theme" class="icon-btn" title="тема / theme" aria-label="toggle theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap" aria-live="polite">
+  <div class="skeleton"><i></i><i style="width:70%"></i><i style="width:45%"></i></div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <span id="foot-src">данные: демки MVD2 + console-log</span>
+    <span class="dot" aria-hidden="true">·</span>
+    <span id="foot-gen">loading…</span>
+    <span class="dot" aria-hidden="true">·</span>
+    <a href="/demos/" id="foot-demos" class="quiet">demo list</a>
+    <a href="#" id="copylink" class="quiet">copy link</a>
+  </div>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript><div class="wrap"><p class="warn">This page needs JavaScript — data lives in
+<code>api/*.json</code> and is fetched on the client.<br>
+Этой странице нужен JavaScript: данные лежат в <code>api/*.json</code>.
+Сырой JSON: <a href="api/summary.json">api/summary.json</a>.</p></div></noscript>
+<script src="app.js" defer></script>
+</body>
+</html>
