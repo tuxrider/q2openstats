@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,13 +45,17 @@ jobs:
           ./q2openstats -c /tmp/ci.conf nginx > /tmp/ci-vhost.conf
           grep -q "root  /tmp/ci/www" /tmp/ci-vhost.conf
 
-  py38:
-    # 3.8 по-прежнему поддерживается (stdlib, без dict-union и прочего нового), но
-    # GitHub-раннеры больше не отдают предсобранный 3.8 — проверяем через контейнер.
-    name: Python 3.8 (container)
+  old-python:
+    # 3.8/3.9 по-прежнему поддерживаются (stdlib, без новых конструкций), но
+    # GitHub-раннеры больше не отдают для них предсборки — проверяем в контейнерах.
+    name: Python ${{ matrix.python-version }} (container)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9"]
     container:
-      image: python:3.8
+      image: python:${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v4
       - run: python -W ignore::ResourceWarning -m unittest discover -s tests
