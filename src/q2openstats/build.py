@@ -101,11 +101,14 @@ def build(cfg, con, *, full=False, verbose=True):
         if a["best"] == -10**9:
             a["best"] = None
 
-    out = [{k: m[k] for k in ("id", "key", "ts_start", "ts_end", "duration_s", "map", "level_name",
-                              "mode", "status", "reason", "winner_nick", "score_a", "score_b",
-                              "frags", "suicides", "overtime", "demo_name", "demo_url", "demo_size",
-                              "src_demo", "src_log")} | {"players": per_match_players.get(m["id"], [])}
-           for m in matches]
+    KEYS = ("id", "key", "ts_start", "ts_end", "duration_s", "map", "level_name", "mode", "status",
+            "reason", "winner_nick", "score_a", "score_b", "frags", "suicides", "overtime",
+            "demo_name", "demo_url", "demo_size", "src_demo", "src_log")
+    out = []
+    for m in matches:
+        row = {k: m[k] for k in KEYS}
+        row["players"] = per_match_players.get(m["id"], [])
+        out.append(row)
     j("matches.json", {"generated": now, "count": len(out), "matches": out})
 
     bymonth = collections.defaultdict(list)
