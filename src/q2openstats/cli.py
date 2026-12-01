@@ -1,6 +1,7 @@
 """CLI: q2openstats <команда>. Всё читается из одного конфига."""
 from __future__ import annotations
 import argparse
+import glob as _glob
 import json
 import os
 import shutil
@@ -15,16 +16,22 @@ def _cfg(args):
 
 
 def cmd_init(args):
-    guess = config.discover_server(args.demos)
-    cfg = config.Config(demos=guess.get("demos", ""), logs=guess.get("logs", []),
+    # явные аргументы всегда важнее автоопределения
+    guess = config.discover_server(args.demos) if not args.demos else \
+        config.discover_server(os.path.dirname(os.path.abspath(args.demos)))
+    cfg = config.Config(demos=args.demos or guess.get("demos", ""),
+                        logs=([p.strip() for p in args.logs.split(",")] if args.logs
+                              else guess.get("logs", [])),
                         data_dir=args.data_dir or "", web_dir=args.web_dir or "",
                         site_url=args.site_url or "", server_port=args.port or 27910,
                         server_name=args.name or "opentdm")
     cfg._defaults()
     if not cfg.demos:
         cfg.demos = "/srv/q2/opentdm/demos"
-    if not cfg.logs:
-        cfg.logs = [os.path.join(os.path.dirname(cfg.demos), "logs", "ping.log")]
+    if not cfg.logs and cfg.demos:
+        cand = os.path.join(os.path.dirname(cfg.demos.rstrip("/")), "logs")
+        found = sorted(f for f in _glob.glob(os.path.join(cand, "*.log")) if not f.startswith("q2a-"))
+        cfg.logs = found or [os.path.join(cand, "ping.log")]
     cfg.save(args.path)
     print(f"записан {args.path}")
     print(cfg.to_ini())
@@ -165,7 +172,8 @@ def main(argv=None):
 
     s = sub.add_parser("init", help="создать конфиг с автопоиском сервера")
     s.add_argument("--path", default="q2openstats.conf")
-    s.add_argument("--demos"); s.add_argument("--data-dir"); s.add_argument("--web-dir")
+    s.add_argument("--demos"); s.add_argument("--logs"); s.add_argument("--data-dir")
+    s.add_argument("--web-dir")
     s.add_argument("--site-url"); s.add_argument("--port", type=int); s.add_argument("--name")
     s.set_defaults(func=cmd_init)
 

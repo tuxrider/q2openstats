@@ -9,7 +9,10 @@ help:
 
 test: ## юнит + интеграционные тесты (Python) и тесты фронта (Node)
 	$(PY) -W ignore::ResourceWarning -m unittest discover -s tests
-	@command -v node >/dev/null && node tests/js/test_i18n.js && node tests/js/test_search.js || echo "(node не найден — тесты SPA пропущены)"
+	@$(PY) tests/make_api_fixtures.py >/dev/null
+	@if command -v node >/dev/null; then \
+	  node tests/js/test_i18n.js && node tests/js/test_search.js; \
+	else echo "(node не найден — тесты SPA пропущены)"; fi
 
 doctor: ## диагностика источников и БД
 	$(PY) -m q2openstats -c $(CONF) doctor

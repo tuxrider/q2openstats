@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.8", "3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile check (stdlib only, no dependencies)
+        run: python -m compileall -q src tests
+      - name: Unit + integration tests on synthetic fixtures
+        run: python -W ignore::ResourceWarning -m unittest discover -s tests -v
+      - name: CLI smoke from a clean checkout
+        run: |
+          ./q2openstats --version
+          ./q2openstats init --path /tmp/ci.conf --demos /tmp/ci/demos \
+            --data-dir /tmp/ci/var --web-dir /tmp/ci/www --site-url http://127.0.0.1/
+          python - <<'PY'
+          import os, sys
+          sys.path.insert(0, "tests")
+          import fixgen
+          for d in ("/tmp/ci/demos", "/tmp/ci/logs"):
+              os.makedirs(d, exist_ok=True)
+          fixgen.write_demo("/tmp/ci/demos/FAKE___OpenTDM___LT_20260101-100000_fakearena.mvd2.gz")
+          fixgen.write_log("/tmp/ci/logs/ping.log")
+          PY
+          sed -i 's|^logs = .*|logs = /tmp/ci/logs/ping.log|' /tmp/ci.conf
+          ./q2openstats -c /tmp/ci.conf doctor
+          ./q2openstats -c /tmp/ci.conf run --force
+          ./q2openstats -c /tmp/ci.conf install-web
+          test -f /tmp/ci/www/index.html
+          test -f /tmp/ci/www/api/summary.json
+          ./q2openstats -c /tmp/ci.conf nginx > /tmp/ci-vhost.conf
+          grep -q "root  /tmp/ci/www" /tmp/ci-vhost.conf
+
+  web:
+    name: Front-end (Node)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18", "20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Build api fixtures from synthetic data
+        run: python tests/make_api_fixtures.py
+      - name: Render every view in RU and EN + filter tests
+        run: |
+          node tests/js/test_i18n.js
+          node tests/js/test_search.js

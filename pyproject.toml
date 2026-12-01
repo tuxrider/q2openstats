@@ -28,6 +28,3 @@ Homepage = "https://github.com/tuxrider/q2openstats"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-q2openstats = ["../../web/*", "../../systemd/*", "../../nginx/*"]
