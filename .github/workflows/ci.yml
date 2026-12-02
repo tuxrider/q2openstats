@@ -81,3 +81,4 @@ jobs:
         run: |
           node tests/js/test_i18n.js
           node tests/js/test_search.js
+          node tests/js/test_weapons.js

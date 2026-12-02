@@ -21,6 +21,12 @@ const I18N = {
     "sec.activity": "Активность по месяцам", "sec.weapons": "Оружие", "sec.recent": "Последние матчи",
     "sec.ladder": "Лестница", "sec.maps": "Карты", "sec.players": "Игроки", "sec.frags": "Лента фрагов",
     "sec.h2h": "Очные встречи", "sec.last": "Последние матчи", "sec.all": "все матчи", "sec.allp": "все",
+    "w.title": "Оружие", "w.items": "Предметы", "w.dmg": "урон", "w.kill": "уб", "w.acc": "точность",
+    "w.taken": "взял", "w.lost": "упущено", "w.received": "получено", "w.unused": "неиспользованное",
+    "w.control": "контроль спавнов", "w.total": "всего", "w.won": "ствол выигран", "w.share": "доля урона",
+    "w.hint": "число · фраги · точность", "w.hint.items": "взято / упущено спавнов (spawn_count − collected)",
+    "w.hide": "скрыть лишнее", "w.norecv": "без «получено»", "w.empty": "нет данных по оружию (есть только в демках)",
+    "w.mode.duel": "дуэль", "w.mode.matrix": "матрица",
     "th.player": "игрок", "th.matches": "матчи", "th.wins": "победы", "th.wr": "wr%", "th.kd": "k/d",
     "th.kills": "убийств", "th.deaths": "смертей", "th.dmg": "урон", "th.best": "лучший", "th.map": "карта",
     "th.avg": "среднее фрагов", "th.date": "дата", "th.outcome": "исход", "th.score": "счёт", "th.team": "команда",
@@ -57,6 +63,12 @@ const I18N = {
     "sec.activity": "Activity by month", "sec.weapons": "Weapons", "sec.recent": "Recent matches",
     "sec.ladder": "Ladder", "sec.maps": "Maps", "sec.players": "Players", "sec.frags": "Frag feed",
     "sec.h2h": "Head to head", "sec.last": "Recent matches", "sec.all": "all matches", "sec.allp": "all",
+    "w.title": "Weapons", "w.items": "Items", "w.dmg": "damage", "w.kill": "frags", "w.acc": "accuracy",
+    "w.taken": "taken", "w.lost": "lost", "w.received": "received", "w.unused": "unused",
+    "w.control": "spawn control", "w.total": "total", "w.won": "weapon won", "w.share": "damage share",
+    "w.hint": "damage · frags · accuracy", "w.hint.items": "taken / missed spawns (spawn_count − collected)",
+    "w.hide": "hide extras", "w.norecv": "no “received”", "w.empty": "no weapon data (demos only)",
+    "w.mode.duel": "duel", "w.mode.matrix": "matrix",
     "th.player": "player", "th.matches": "gp", "th.wins": "wins", "th.wr": "wr%", "th.kd": "k/d",
     "th.kills": "kills", "th.deaths": "deaths", "th.dmg": "damage", "th.best": "best", "th.map": "map",
     "th.avg": "avg frags", "th.date": "date", "th.outcome": "outcome", "th.score": "score", "th.team": "team",
@@ -280,6 +292,137 @@ function filterNote(rows, q, mapF, stF, total) {
   return `${filterRows(rows, q, mapF, stF).length} / ${total}`;
 }
 
+
+/* ============================================ weapons widget (A: duel, B: matrix) */
+const ITEM_NAMES = new Set(["combat armor", "jacket armor", "megahealth", "adrenaline", "ammo pack",
+  "medkit", "invulnerability", "powerscreen", "silence bag", "quad damage", "bfg10k", "environment",
+  "flight", "suit of the strength", "bandolier", "double jump", "scout armor", "shield belt"]);
+const pnum = (v) => { const n = parseInt(String(v == null ? "" : v).replace("%", ""), 10); return isNaN(n) ? 0 : n; };
+const pmiss = (v) => v == null || v === "-" || v === "";
+
+function weaponModel(rows) {
+  const names = [];
+  const byNick = {};
+  rows.forEach((w) => {
+    if (!names.includes(w.nick)) names.push(w.nick);
+    (byNick[w.nick] = byNick[w.nick] || {})[w.weapon] = w;
+  });
+  const weapons = [], items = [];
+  [...new Set(rows.map((w) => w.weapon))].forEach((name) => {
+    const cell = names.map((n) => byNick[n][name]).filter(Boolean);
+    const isItem = ITEM_NAMES.has(name) || cell.every((r) => pmiss(r.acc) && pmiss(r.kills) && pmiss(r.dealt));
+    const total = cell.reduce((a, r) => a + pnum(r.dealt), 0);
+    const kills = cell.reduce((a, r) => a + pnum(r.kills), 0);
+    const picks = cell.reduce((a, r) => a + pnum(r.pick), 0);
+    const spent = cell.some((r) => pnum(r.dealt) > 0 || pnum(r.kills) > 0 || pnum(r.pick) > 0 || pnum(r.miss) > 0);
+    const o = { name, total, kills, picks, spent, by: Object.fromEntries(cell.map((r) => [r.nick, r])) };
+    (isItem ? items : weapons).push(o);
+  });
+  weapons.sort((a, b) => b.total - a.total || b.kills - a.kills);
+  items.sort((a, b) => b.picks - a.picks);
+  const grand = weapons.reduce((a, w) => a + w.total, 0) || 1;
+  weapons.forEach((w) => { w.share = Math.round(100 * w.total / grand); });
+  return { names, weapons, items, grand };
+}
+
+const get = (w, n, f) => { const r = w.by[n]; return r ? pnum(r[f]) : null; };
+const accOf = (w, n) => { const r = w.by[n]; return r && !pmiss(r.acc) ? pnum(r.acc) : null; };
+
+function weaponsChips(st, model) {
+  const chips = [["unused", t("w.unused")], ["received", t("w.received")]];
+  if (model.items.length) chips.push(["items", t("w.items")]);
+  return `<div class="chips wchips">` + chips.map(([k, l]) =>
+    `<button class="chip" data-wtoggle="${k}" aria-pressed="${!!st[k]}">${esc(l)}</button>`).join("") + `</div>`;
+}
+
+/* вариант A: зеркальные бары (ровно два игрока) */
+function duelBlock(model, st) {
+  const [a, b] = model.names;
+  const scale = Math.max(1, ...model.weapons.flatMap((w) => [get(w, a, "dealt") || 0, get(w, b, "dealt") || 0]));
+  const side = (w, n, other) => {
+    const d = get(w, n, "dealt") || 0, k = get(w, n, "kills") || 0, ac = accOf(w, n);
+    const right = n === a;
+    return `<span class="wside ${right ? "left" : "right"}${d >= (get(w, other, "dealt") || 0) && d > 0 ? " win" : ""}">
+      <span class="wd num">${d ? num(d) : "·"}</span>
+      <span class="wbar"><i style="width:${d ? Math.max(2, Math.round(d / scale * 100)) : 0}%"></i></span>
+      <span class="wk num">${k}<span class="mut">${ac == null ? "" : "·" + ac + "%"}</span></span></span>`;
+  };
+  const rows = model.weapons.filter((w) => w.spent || st.unused).map((w) => `
+    <div class="wrow"${st.received ? " recv" : ""} title="${esc(w.name)}: ${esc(t("w.hint"))}">
+      ${side(w, a, b)}<div class="wn">${esc(w.name)}<em class="num">${w.share}%</em></div>${side(w, b, a)}
+      ${st.received ? `<div class="wrecv num">${esc(t("w.received"))}: ${esc(a)} ${num(get(w, b, "dealt") || 0)} · ${esc(b)} ${num(get(w, a, "dealt") || 0)}</div>` : ""}
+    </div>`).join("");
+  const itemRows = model.items.map((w) => {
+    const sh = (n) => { const p = get(w, n, "pick") || 0, m = get(w, n, "miss") || 0, s = p + m ? Math.round(100 * p / (p + m)) : 0;
+      return `<span class="iside"><b class="num">${p}</b><span class="mut num">/${p + m}</span>
+        <span class="wbar sm"><i style="width:${s}%"></i></span><span class="mut num">${s}%</span></span>`; };
+    return `<div class="irow" title="${esc(t("w.hint.items"))}"><span class="in">${esc(w.name)}</span>
+      ${sh(a)}<span class="igap"></span>${sh(b)}</div>`;
+  }).join("");
+  const tot = (n) => num(model.weapons.reduce((s, w) => s + (get(w, n, "dealt") || 0), 0));
+  return `<div class="wduel">
+    <div class="wduel-hd"><span class="pl">${esc(a)}<em class="num">${tot(a)}</em></span>
+      <span class="vs">vs</span><span class="pr">${esc(b)}<em class="num">${tot(b)}</em></span></div>
+    ${rows}</div>
+    ${model.items.length && st.items ? `<p class="sect-title">${esc(t("w.control"))}</p><div class="witems">${itemRows}</div>` : ""}`;
+}
+
+/* вариант B: матрица (командные матчи и 3+ игроков) */
+function matrixBlock(model, st) {
+  const cols = st.received ? model.names.flatMap((n) => [[n, "dealt"], [n, "recvd"]]) : model.names.map((n) => [n, "dealt"]);
+  const maxOf = (n, f) => Math.max(1, ...model.weapons.map((w) => get(w, n, f) || 0));
+  const head = `<tr><th class="wname-h">${esc(t("w.title"))}</th>` +
+    cols.map(([n, f]) => `<th${f === "recvd" ? ' class="mut"' : ""} title="${esc(n)}: ${esc(f === "dealt" ? t("w.dmg") : t("w.received"))}">
+      ${esc(n)}${f === "recvd" ? " ↤" : ""}</th>`).join("") + `</tr>`;
+  const share = (w, n) => { const p = get(w, n, "pick") || 0, m = get(w, n, "miss") || 0;
+    return p + m ? Math.round(100 * p / (p + m)) : 0; };
+  const list = model.weapons.filter((w) => w.spent || st.unused);
+  const body = list.map((w) => {
+    const win = model.names.reduce((m, n) => ((get(w, n, "dealt") || 0) > (get(w, m, "dealt") || 0) ? n : m), model.names[0]);
+    return `<tr><td class="wname">${esc(w.name)}<em class="num">${w.share}%</em></td>` +
+      cols.map(([n, f]) => {
+        const d = get(w, n, f) || 0, k = get(w, n, "kills") || 0, ac = accOf(w, n);
+        const sh = Math.round(100 * d / maxOf(n, f));
+        return `<td class="wcell${d ? "" : " zero"}${f === "dealt" && d && n === win ? " win" : ""}"
+          title="${esc(n)}: ${d ? num(d) + " " + t("w.dmg") : "0"} · ${k} ${t("w.kill")}${ac == null ? "" : " · " + ac + "%"}"
+          style="background:linear-gradient(90deg,rgba(255,179,71,${f === "recvd" ? .07 : .16}) ${sh}%,transparent ${sh}%)">
+          <b class="num">${d ? num(d) : "·"}</b> <span class="mut num">${k}${ac == null ? "" : " · " + ac + "%"}</span></td>`;
+      }).join("") + `</tr>`;
+  }).join("");
+  const totalRow = `<tr class="wtot"><td class="wname">${esc(t("w.total"))}</td>` +
+    cols.map(([n, f]) => `<td class="num"><b>${num(model.weapons.reduce((s, w) => s + (get(w, n, f) || 0), 0))}</b></td>`).join("") + `</tr>`;
+  const items = st.items && model.items.length ? `<tr class="wsub"><td class="wname" colspan="${cols.length + 1}">${esc(t("w.items"))}</td></tr>` +
+    model.items.map((w) => `<tr><td class="wname">${esc(w.name)}</td>` +
+      cols.map(([n, f]) => {
+        if (f === "recvd") return `<td class="wcell zero"><span class="mut num">·</span></td>`;
+        const p = get(w, n, "pick") || 0, m = get(w, n, "miss") || 0, s2 = share(w, n);
+        return `<td class="wcell${s2 >= 50 ? " win" : ""}" title="${esc(n)}: ${p} ${t("w.taken")} / ${m} ${t("w.lost")}"
+          style="background:linear-gradient(90deg,rgba(110,168,255,.14) ${s2}%,transparent ${s2}%)">
+          <b class="num">${p}</b><span class="mut num">/${p + m} ${s2}%</span></td>`;
+      }).join("") + `</tr>`).join("") : "";
+  return `<div class="wmatrix scroll-x"><table class="tbl"><thead>${head}</thead><tbody>${body}${totalRow}${items}</tbody></table></div>`;
+}
+
+const WST = { unused: false, received: false, items: true };
+let WDATA = null;
+
+function renderWeapons(wp) {
+  if (!wp || !wp.length) return `<p class="sect-title">${esc(t("w.title"))}</p>
+     <div class="card"><div class="bd mut">${esc(t("w.empty"))}</div></div>`;
+  const model = weaponModel(wp);
+  WDATA = model;
+    return `<p class="sect-title">${esc(t("w.title"))} <span class="mut">· ${
+    esc(model.names.length === 2 ? t("w.mode.duel") : t("w.mode.matrix"))}</span></p>
+    <section class="card"><div class="bd">${weaponsChips(WST, model)}
+      <div id="wbody">${renderWeaponsInner()}</div></div></section>`;
+}
+
+function renderWeaponsInner() {
+  const model = WDATA;
+  if (!model) return "";
+  return model.names.length === 2 ? duelBlock(model, WST) : matrixBlock(model, WST);
+}
+
 /* ============================================================ view: match */
 async function viewMatch(key) {
   const d = await matchCard(key);
@@ -331,16 +474,7 @@ async function viewMatch(key) {
         <td class="r">${p.kills ?? "—"}</td><td class="r">${p.deaths ?? "—"}</td><td class="r">${p.suicides ?? "—"}</td>
         <td class="r">${p.teamkills ?? "—"}</td><td class="r"><b>${p.score ?? "—"}</b></td>
         <td class="r">${num(p.dmg_dealt)}</td><td class="w-left">${bar(p.dmg_dealt || 0, maxDmg)}</td></tr>`).join("")}</tbody></table></div></section>
-    ${Object.keys(agg).length ? `<p class="sect-title">${esc(t("sec.weapons"))}</p>
-      <section class="card"><div class="bd tight"><div class="scroll-x"><table class="tbl"><thead><tr>
-        <th>${esc(t("th.player"))}</th><th>${esc(t("th.weapon"))}</th><th>${esc(t("th.kills"))}</th>
-        <th>${esc(t("th.dealt"))}</th><th>${esc(t("th.pick"))}</th><th>${esc(t("th.acc"))}</th><th style="width:16%"></th></tr></thead>
-        <tbody>${Object.values(agg).sort((a, b) => b.dealt - a.dealt).map((w) => {
-          const acc = w.n ? Math.round(w.hits / w.n) : null;
-          return `<tr><td class="mut">${esc(w.nick)}</td><td>${esc(w.weapon)}</td><td class="r">${w.kills || "—"}</td>
-            <td class="r">${num(w.dealt)}</td><td class="r">${w.pick || "—"}</td>
-            <td class="r">${acc == null ? "—" : acc + "%"}</td><td class="w-left">${bar(acc || 0, 100, "blue")}</td></tr>`;
-        }).join("")}</tbody></table></div></div></section>` : ""}
+    ${renderWeapons(wp)}
     ${fr.length ? `<p class="sect-title">${esc(t("sec.frags"))} <span class="mut">(${fr.length})</span></p>
       <section class="card"><div class="bd tight timeline">
         ${fr.map((f, i) => {
@@ -516,6 +650,18 @@ function wire(root, params) {
     if (q) p.set("q", q); else p.delete("q");
     go("matches?" + p.toString());
   }));
+  root.querySelectorAll("[data-wtoggle]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.getAttribute("data-wtoggle");
+    WST[k] = !WST[k];
+    const sec = document.getElementById("wbody");
+    if (sec && WDATA) {
+      sec.innerHTML = renderWeaponsInner();
+      const card = sec.closest("section") || sec.parentElement.parentElement;
+      card.querySelectorAll("[data-wtoggle]").forEach((x) => {
+        x.setAttribute("aria-pressed", String(!!WST[x.getAttribute("data-wtoggle")]));
+      });
+    }
+  }));
   root.querySelectorAll("#ptbl th[data-sort]").forEach((th) => th.addEventListener("click", () => {
     const p = new URLSearchParams(location.hash.split("?")[1] || "");
     const k = th.getAttribute("data-sort");
@@ -568,6 +714,8 @@ function initCopy() {
 window.addEventListener("hashchange", () => render());
 document.addEventListener("DOMContentLoaded", () => { initTheme(); initLang(); initSearch(); initCopy(); applyChrome(); render(); });
 
-globalThis.__q2 = { esc, num, fmtDur, fmtAgo, parseTs, initials, isTeam, badge, API, t, setLang: (l) => { lang = l; },
-                    filterRows, filterPlayers, I18N, viewHome, viewMatches, viewMatch, viewPlayers, viewPlayer };
+globalThis.__q2 = { esc, num, fmtDur, fmtAgo, parseTs, initials, isTeam, badge, API, t,
+                    setLang: (l) => { lang = l; },
+                    filterRows, filterPlayers, weaponModel, renderWeapons, WST: WST, I18N,
+                    viewHome, viewMatches, viewMatch, viewPlayers, viewPlayer };
 })();

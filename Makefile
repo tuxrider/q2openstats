@@ -11,7 +11,7 @@ test: ## юнит + интеграционные тесты (Python) и тест
 	$(PY) -W ignore::ResourceWarning -m unittest discover -s tests
 	@$(PY) tests/make_api_fixtures.py >/dev/null
 	@if command -v node >/dev/null; then \
-	  node tests/js/test_i18n.js && node tests/js/test_search.js; \
+	  node tests/js/test_i18n.js && node tests/js/test_search.js && node tests/js/test_weapons.js; \
 	else echo "(node не найден — тесты SPA пропущены)"; fi
 
 doctor: ## диагностика источников и БД
